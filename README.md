@@ -93,6 +93,14 @@ sudo cp -a opt/ps5-payload-sdk /opt/ && sudo chown -R root:root /opt/ps5-payload
 export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
 ```
 
+Then upgrade the CRT so payloads run on firmware 14.0+ (the v0.41.1 bundle's
+CRT only knows firmware up to 13.60; `scripts/ci/upgrade-sdk-crt.sh` takes
+the 14.0..14.42 offsets from a newer SDK release):
+
+```sh
+PS5_SDK_CRT_VERSION=v0.50 scripts/ci/upgrade-sdk-crt.sh
+```
+
 Then, from the repository root:
 
 ```sh
