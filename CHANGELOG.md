@@ -4,6 +4,15 @@ All notable changes to ProsperoWeb are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v0.4.0 - 2026-12-27
+
+### Added
+
+- Firmware 14.x support. The v0.41.1 SDK bundle's CRT only knows firmware up to
+  13.60 and exits before `main()` on 14.0, so the browser never started. The CRT
+  is now upgraded to ps5-payload-dev/sdk v0.50 (`scripts/ci/upgrade-sdk-crt.sh`),
+  which carries the 14.0..14.42 kernel offsets. Tested on firmware 14.00 only.
+
 ## v0.3.1 - 2026-11-24
 
 ### Fixed
