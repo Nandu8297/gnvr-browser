@@ -11,7 +11,7 @@
 > upgrades the CRT to ps5-payload-dev/sdk v0.50 (`scripts/ci/upgrade-sdk-crt.sh`),
 > which carries the 14.0..14.42 offsets.
 >
-> **Tested on firmware 14.00 only.** A PR with this fix is open upstream.
+> **Tested on firmware 14.00 and 14.23.** A PR with this fix is open upstream.
 
 [![CI](https://github.com/kvaps/ProsperoWeb/actions/workflows/ci.yml/badge.svg)](https://github.com/kvaps/ProsperoWeb/actions/workflows/ci.yml)
 

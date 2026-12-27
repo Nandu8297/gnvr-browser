@@ -4,6 +4,15 @@ All notable changes to ProsperoWeb are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v0.4.1 - 2026-12-27
+
+### Added
+
+- Firmware 14.23, 14.40 and 14.42 support. The CRT upgrade now also takes the
+  extra firmware entries from ps5-payload-dev/sdk commit dfcd88c5 (added after
+  v0.50), so the whole 14.0..14.42 range is covered. Tested on firmware 14.00
+  and 14.23.
+
 ## v0.4.0 - 2026-12-27
 
 ### Added
