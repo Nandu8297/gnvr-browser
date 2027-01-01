@@ -21,9 +21,10 @@
   .go { background: #F2B544; color: #10211F; font-weight: 700; border-radius: 1.5rem; padding: 0 1.4rem; }
   .row { display: flex; align-items: center; justify-content: space-between; margin: 2.2rem 0 .8rem; }
   h2 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+  [hidden] { display: none !important; }
   .quiet { color: #9DB5AF; padding: 0 .8rem; border-radius: 1.5rem; }
   .engine { margin-top: .7rem; color: #9DB5AF; }
-  .engine select { background: #10211F; color: #EAF3F0; }
+  .engine select { -webkit-appearance: none; appearance: none; background: #1D3935; color: #EAF3F0; border-radius: 1.5rem; padding: 0 1.1rem; margin-left: .4rem; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); grid-gap: .8rem; }
   .tile { background: #17302D; border-radius: 1rem; padding: 1rem .6rem; min-height: 7rem; width: 100%; text-align: center; overflow: hidden; }
   .letter { display: block; font-size: 1.9rem; font-weight: 700; margin-bottom: .3rem; color: #F2B544; }
@@ -44,6 +45,7 @@
   .site b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .site small { color: #9DB5AF; }
   #view iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+  .system { margin: 2rem 0 0; color: #9DB5AF; font-size: .95rem; }
   .note { min-height: 1.4rem; color: #FF8A7A; margin: .6rem 0 0; }
   @media (min-width: 1600px) { html { font-size: 24px; } }  /* large text for a TV */
 </style>
@@ -64,11 +66,13 @@
   </div>
   <div class="tiles" id="tiles"></div>
   <p class="note" id="note" role="status"></p>
+  <button class="quiet" id="restore" type="button" hidden>Bring back the first favorites</button>
   <form class="add" id="add">
     <label>Name <input id="addName" type="text" maxlength="40" autocomplete="off"></label>
     <label>Address <input id="addUrl" type="text" placeholder="example.com" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
     <button class="go" type="submit">Save</button>
   </form>
+  <p class="system" id="system"></p>
 </main>
 <div id="view">
   <div class="bar">
@@ -106,17 +110,22 @@
     try { localStorage.setItem('gnvr.' + key, JSON.stringify(value)); } catch (e) { /* memory is used */ }
   }
 
+  // Splits an address into its parts. Some console browsers have no working URL object, so a link element is the spare.
+  function parse(text) {
+    try { var u = new URL(text); if (u.hostname) return u; } catch (e) { /* use the spare way */ }
+    var a = document.createElement('a');
+    a.href = text;
+    return a.hostname ? a : null;
+  }
   // Only normal web links are accepted. Returns null for anything else.
   function webLink(text) {
     var t = String(text).trim();
     if (!t || /\s/.test(t)) return null;
     if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = 'https://' + t;
-    try {
-      var u = new URL(t);
-      if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-      var h = u.hostname;
-      return h.indexOf('.') > 0 || h === 'localhost' ? u.href : null;
-    } catch (e) { return null; }
+    var u = parse(t);
+    if (!u || (u.protocol !== 'https:' && u.protocol !== 'http:')) return null;
+    var h = u.hostname;
+    return h.indexOf('.') > 0 || h === 'localhost' ? u.href : null;
   }
   // "example.com" is an address, "hello world" and "3.5" are searches.
   function looksLikeAddress(t) {
@@ -149,7 +158,7 @@
   }
   function canProtect(link) {
     if (appEngine() || !load('block', true)) return false;   // the Android app has its own blocker
-    var u = new URL(link), normal = load('normal', []);
+    var u = parse(link), normal = load('normal', []);
     if (u.host === location.host || /^[\d.]+$|^\[|^localhost$/.test(u.hostname)) return false;   // own page or home network
     return !inList(u.hostname, NO_FRAME) && !inList(u.hostname, Array.isArray(normal) ? normal : []);
   }
@@ -165,7 +174,7 @@
     box.className = link ? 'open' : '';
     document.querySelector('main').style.display = link ? 'none' : '';
     if (!link) return;
-    $('viewSite').textContent = new URL(link).hostname;
+    $('viewSite').textContent = parse(link).hostname;
     var f = document.createElement('iframe');
     // Not in this list: allow-popups (new tabs) and allow-top-navigation (replacing the whole page).
     f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-downloads');
@@ -181,7 +190,7 @@
   $('viewNormal').onclick = function () {
     var link = history.state.view, normal = load('normal', []);
     if (!Array.isArray(normal)) normal = [];
-    normal.push(new URL(link).hostname);               // remember it for next time
+    normal.push(parse(link).hostname);               // remember it for next time
     save('normal', normal);
     location.replace(link);
   };
@@ -219,6 +228,7 @@
       box.appendChild(tile);
     });
     $('note').textContent = list.length ? '' : 'No favorites yet. Choose Add.';
+    $('restore').hidden = list.length > 0;
     $('engineRow').style.display = appEngine() ? 'none' : '';
     $('engine').value = engine()[0];
     $('block').checked = load('block', true);
@@ -243,19 +253,23 @@
     $('add').className = open ? 'add open' : 'add';
     if (open) $('addName').focus();
   };
+  $('restore').onclick = function () { save('favorites', FIRST); editing = false; draw(); };
   $('edit').onclick = function () { editing = !editing; draw(); };
   $('add').onsubmit = function (ev) {
     ev.preventDefault();
     var link = webLink($('addUrl').value);
     if (!link) { $('note').textContent = 'Type an address such as example.com.'; $('addUrl').focus(); return; }
     var list = favorites();
-    list.push([$('addName').value.trim() || new URL(link).hostname.replace(/^www\./, ''), link]);
+    list.push([$('addName').value.trim() || parse(link).hostname.replace(/^www\./, ''), link]);
     save('favorites', list);
     $('addName').value = $('addUrl').value = '';
     $('add').className = 'add';
     editing = false;
     draw();
   };
+  // The browser tells every site its system version. It does not tell if a jailbreak is active.
+  var ps5 = /PlayStation 5\/(\d+\.\d+)/.exec(navigator.userAgent);
+  if (ps5) $('system').textContent = 'PS5 system software ' + ps5[1] + '. A web page cannot see if a jailbreak is on.';
   window.onhashchange = draw;
   draw();
   showView();
