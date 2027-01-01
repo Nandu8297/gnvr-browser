@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Only the code inside this file may run. Other sites can only appear inside the protected frame. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src https:; img-src http://127.0.0.1:8084; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <title>Gnvr start page</title>
@@ -45,7 +45,10 @@
   .site b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .site small { color: #9DB5AF; }
   #view iframe { flex: 1; width: 100%; border: 0; background: #fff; }
-  .system { margin: 2rem 0 0; color: #9DB5AF; font-size: .95rem; }
+  .state { margin: 0 0 1rem; }
+  .state.on { color: #8FE3A8; }
+  .state.off { color: #F2B544; }
+  .system { margin: 1.2rem 0 0; color: #9DB5AF; font-size: .95rem; }
   .note { min-height: 1.4rem; color: #FF8A7A; margin: .6rem 0 0; }
   @media (min-width: 1600px) { html { font-size: 24px; } }  /* large text for a TV */
 </style>
@@ -60,6 +63,13 @@
   <div class="engine" id="engineRow"><label>Search with <select id="engine"></select></label>
     <label><input id="block" type="checkbox"> Block new tabs</label></div>
 
+  <section id="ps5" hidden>
+    <div class="row"><h2>Jailbreak</h2><button class="quiet" id="check" type="button">Check again</button></div>
+    <p class="state" id="state" role="status"></p>
+    <button class="go" id="manager" type="button">Open Payload Manager</button>
+    <p class="system" id="system"></p>
+  </section>
+
   <div class="row">
     <h2>Favorites</h2>
     <div><button class="quiet" id="addOpen" type="button">Add</button><button class="quiet" id="edit" type="button">Remove</button></div>
@@ -72,7 +82,6 @@
     <label>Address <input id="addUrl" type="text" placeholder="example.com" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
     <button class="go" type="submit">Save</button>
   </form>
-  <p class="system" id="system"></p>
 </main>
 <div id="view">
   <div class="bar">
@@ -121,7 +130,8 @@
   function webLink(text) {
     var t = String(text).trim();
     if (!t || /\s/.test(t)) return null;
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = 'https://' + t;
+    var home = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(t);   // this console or your own network
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = (home ? 'http://' : 'https://') + t;
     var u = parse(t);
     if (!u || (u.protocol !== 'https:' && u.protocol !== 'http:')) return null;
     var h = u.hostname;
@@ -146,7 +156,7 @@
   function favorites() {
     var list = load('favorites', FIRST);
     if (!Array.isArray(list)) return FIRST.slice();
-    return list.filter(function (f) { return Array.isArray(f) && webLink(f[1]); });
+    return list.filter(function (f) { return Array.isArray(f) && /^https?:\/\/\S+$/i.test(f[1]); });
   }
 
   // ---- Protected view: shows a site in a frame that the browser does not allow to open new tabs.
@@ -218,7 +228,7 @@
       tile.appendChild(letter);
       tile.appendChild(name);
       tile.onclick = function () {
-        if (!editing) { openSite(webLink(f[1])); return; }
+        if (!editing) { openSite(webLink(f[1]) || f[1]); return; }
         list.splice(i, 1);
         save('favorites', list);
         draw();
@@ -267,9 +277,32 @@
     editing = false;
     draw();
   };
-  // The browser tells every site its system version. It does not tell if a jailbreak is active.
+  // ---- Jailbreak check, only on a PS5. A page cannot read the jailbreak itself, but Payload Manager only runs while
+  // the jailbreak is active. Its small icon loads from this console (127.0.0.1) when it is running.
+  var MANAGER = 'http://127.0.0.1:8084/';
   var ps5 = /PlayStation 5\/(\d+\.\d+)/.exec(navigator.userAgent);
-  if (ps5) $('system').textContent = 'PS5 system software ' + ps5[1] + '. A web page cannot see if a jailbreak is on.';
+  function show(kind, text) { $('state').className = 'state ' + kind; $('state').textContent = text; }
+  function checkJailbreak() {
+    var img = new Image(), done = false;
+    function finish(on) {
+      if (done) return;                                // only the first answer counts
+      done = true;
+      if (on) show('on', 'On. Payload Manager is running on this PS5.');
+      else show('off', 'Not confirmed. Payload Manager did not answer. Choose Open Payload Manager: if it opens, your jailbreak is on.');
+    }
+    show('', 'Checking...');
+    img.onload = function () { finish(true); };
+    img.onerror = function () { finish(false); };
+    setTimeout(function () { finish(false); }, 5000);  // no answer after 5 seconds
+    img.src = MANAGER + 'icon.png?' + Date.now();      // the number stops an old saved answer
+  }
+  $('check').onclick = checkJailbreak;
+  $('manager').onclick = function () { location.href = MANAGER; };
+  if (ps5) {
+    $('ps5').hidden = false;
+    $('system').textContent = 'PS5 system software ' + ps5[1];
+    checkJailbreak();
+  }
   window.onhashchange = draw;
   draw();
   showView();
