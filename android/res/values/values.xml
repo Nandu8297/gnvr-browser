@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gnvr</string>
+    <string name="private_name">Gnvr Private</string>
+    <color name="bar">#10211F</color>
+    <color name="bar_private">#2A1838</color>
+    <color name="field">#1D3935</color>
+    <color name="text">#EAF3F0</color>
+    <color name="muted">#9DB5AF</color>
+    <color name="accent">#F2B544</color>
+    <color name="danger">#FF8A7A</color>
+    <style name="Gnvr" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">@color/bar</item>
+        <item name="android:colorPrimaryDark">@color/bar</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:navigationBarColor">@color/bar</item>
+        <item name="android:windowBackground">@color/bar</item>
+    </style>
+</resources>

@@ -1,0 +1,21 @@
+# Puts the start page online. First choose Settings > Pages > Source: GitHub Actions.
+name: Start page
+on:
+  push:
+    branches: [main]
+    paths: [start-page/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: start-page
+      - uses: actions/deploy-pages@v4

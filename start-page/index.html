@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Only the code inside this file may run. Other sites can only appear inside the protected frame. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src https:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>Gnvr start page</title>
+<style>
+  * { box-sizing: border-box; }
+  html { font-size: 16px; }
+  body { margin: 0; min-height: 100vh; background: #10211F; color: #EAF3F0; font-family: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif; }
+  main { max-width: 60rem; margin: 0 auto; padding: 9vh 1.25rem 3rem; }
+  h1 { margin: 0 0 1.5rem; font-size: 2rem; font-weight: 700; color: #F2B544; }
+  .search { display: flex; background: #1D3935; border-radius: 1.75rem; padding: .35rem; }
+  input, button, select { font: inherit; color: inherit; border: 0; background: none; min-height: 3rem; }
+  .search input { flex: 1; min-width: 0; padding: 0 1.1rem; font-size: 1.1rem; }
+  input::placeholder { color: #9DB5AF; }
+  .go { background: #F2B544; color: #10211F; font-weight: 700; border-radius: 1.5rem; padding: 0 1.4rem; }
+  .row { display: flex; align-items: center; justify-content: space-between; margin: 2.2rem 0 .8rem; }
+  h2 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+  .quiet { color: #9DB5AF; padding: 0 .8rem; border-radius: 1.5rem; }
+  .engine { margin-top: .7rem; color: #9DB5AF; }
+  .engine select { background: #10211F; color: #EAF3F0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); grid-gap: .8rem; }
+  .tile { background: #17302D; border-radius: 1rem; padding: 1rem .6rem; min-height: 7rem; width: 100%; text-align: center; overflow: hidden; }
+  .letter { display: block; font-size: 1.9rem; font-weight: 700; margin-bottom: .3rem; color: #F2B544; }
+  .name { display: block; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .editing .tile { background: #4A2622; }
+  :focus { outline: 3px solid #F2B544; outline-offset: 2px; }
+  form.add { display: none; margin-top: 1rem; background: #17302D; border-radius: 1rem; padding: 1rem; }
+  form.add.open { display: block; }
+  form.add label { display: block; margin-bottom: .8rem; color: #9DB5AF; }
+  form.add input { display: block; width: 100%; background: #10211F; color: #EAF3F0; border-radius: .7rem; padding: 0 .9rem; margin-top: .3rem; }
+  .engine label { margin-right: 1.4rem; }
+  .engine input { width: 1.3rem; height: 1.3rem; min-height: 0; vertical-align: middle; accent-color: #F2B544; }
+  #view { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: #10211F; flex-direction: column; }
+  #view.open { display: flex; }
+  .bar { display: flex; align-items: center; padding: .3rem .6rem; }
+  .bar button { background: #1D3935; border-radius: 1.5rem; padding: 0 1.1rem; }
+  .site { flex: 1; min-width: 0; padding: 0 .9rem; }
+  .site b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .site small { color: #9DB5AF; }
+  #view iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+  .note { min-height: 1.4rem; color: #FF8A7A; margin: .6rem 0 0; }
+  @media (min-width: 1600px) { html { font-size: 24px; } }  /* large text for a TV */
+</style>
+</head>
+<body>
+<main>
+  <h1>Gnvr</h1>
+  <form class="search" id="search">
+    <input id="q" type="text" placeholder="Search or type address" aria-label="Search or type address" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button class="go" type="submit">Go</button>
+  </form>
+  <div class="engine" id="engineRow"><label>Search with <select id="engine"></select></label>
+    <label><input id="block" type="checkbox"> Block new tabs</label></div>
+
+  <div class="row">
+    <h2>Favorites</h2>
+    <div><button class="quiet" id="addOpen" type="button">Add</button><button class="quiet" id="edit" type="button">Remove</button></div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <p class="note" id="note" role="status"></p>
+  <form class="add" id="add">
+    <label>Name <input id="addName" type="text" maxlength="40" autocomplete="off"></label>
+    <label>Address <input id="addUrl" type="text" placeholder="example.com" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <button class="go" type="submit">Save</button>
+  </form>
+</main>
+<div id="view">
+  <div class="bar">
+    <button id="viewClose" type="button">Close</button>
+    <div class="site"><b id="viewSite"></b><small>New tabs are blocked. Empty page? Choose Open normally.</small></div>
+    <button id="viewNormal" type="button">Open normally</button>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  // Search engines: id, name, address before the search words.
+  var ENGINES = [
+    ['duckduckgo', 'DuckDuckGo', 'https://duckduckgo.com/?q='],
+    ['google', 'Google', 'https://www.google.com/search?q='],
+    ['brave', 'Brave Search', 'https://search.brave.com/search?q='],
+    ['bing', 'Bing', 'https://www.bing.com/search?q=']
+  ];
+  var FIRST = [                                        // shown until you change them
+    ['DuckDuckGo', 'https://duckduckgo.com/'], ['YouTube', 'https://www.youtube.com/'], ['Wikipedia', 'https://www.wikipedia.org/'],
+    ['GitHub', 'https://github.com/'], ['Reddit', 'https://www.reddit.com/'],
+    ['Gmail', 'https://mail.google.com/'], ['Maps', 'https://www.google.com/maps']
+  ];
+  var editing = false;                                 // true while "Remove" is active
+  var memory = {};                                     // used when the browser refuses storage
+  function $(id) { return document.getElementById(id); }
+
+  // Saving can fail in some browsers, so every read and write is protected.
+  function load(key, fallback) {
+    try { var v = localStorage.getItem('gnvr.' + key); return v === null ? fallback : JSON.parse(v); }
+    catch (e) { return key in memory ? memory[key] : fallback; }
+  }
+  function save(key, value) {
+    memory[key] = value;
+    try { localStorage.setItem('gnvr.' + key, JSON.stringify(value)); } catch (e) { /* memory is used */ }
+  }
+
+  // Only normal web links are accepted. Returns null for anything else.
+  function webLink(text) {
+    var t = String(text).trim();
+    if (!t || /\s/.test(t)) return null;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = 'https://' + t;
+    try {
+      var u = new URL(t);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+      var h = u.hostname;
+      return h.indexOf('.') > 0 || h === 'localhost' ? u.href : null;
+    } catch (e) { return null; }
+  }
+  // "example.com" is an address, "hello world" and "3.5" are searches.
+  function looksLikeAddress(t) {
+    return /^https?:\/\/\S+$/i.test(t) || /^localhost(:\d+)?(\/\S*)?$/i.test(t)
+      || /^(\d{1,3}\.){3}\d{1,3}(:\d+)?(\/\S*)?$/.test(t)
+      || /^[^\s@\/?#:]+\.[a-z\u00a1-\uffff]{2,}(:\d{1,5})?([\/?#]\S*)?$/i.test(t);
+  }
+
+  function appEngine() {                               // the Android app sends its choice as #e=google
+    var m = /^#e=([a-z]+)$/.exec(location.hash);
+    return m ? m[1] : null;
+  }
+  function engine() {
+    var id = appEngine() || load('engine', 'duckduckgo');
+    for (var i = 0; i < ENGINES.length; i++) if (ENGINES[i][0] === id) return ENGINES[i];
+    return ENGINES[0];
+  }
+  function favorites() {
+    var list = load('favorites', FIRST);
+    if (!Array.isArray(list)) return FIRST.slice();
+    return list.filter(function (f) { return Array.isArray(f) && webLink(f[1]); });
+  }
+
+  // ---- Protected view: shows a site in a frame that the browser does not allow to open new tabs.
+  // These sites refuse to be shown in a frame, so they always open normally.
+  var NO_FRAME = ['duckduckgo.com', 'google.com', 'youtube.com', 'github.com', 'reddit.com', 'bing.com', 'brave.com',
+    'facebook.com', 'instagram.com', 'x.com', 'twitter.com', 'netflix.com', 'amazon.com', 'amazon.in', 'paypal.com'];
+  function inList(host, list) {                        // "www.google.com" also matches "google.com"
+    return list.some(function (d) { return host === d || host.slice(-d.length - 1) === '.' + d; });
+  }
+  function canProtect(link) {
+    if (appEngine() || !load('block', true)) return false;   // the Android app has its own blocker
+    var u = new URL(link), normal = load('normal', []);
+    if (u.host === location.host || /^[\d.]+$|^\[|^localhost$/.test(u.hostname)) return false;   // own page or home network
+    return !inList(u.hostname, NO_FRAME) && !inList(u.hostname, Array.isArray(normal) ? normal : []);
+  }
+  function openSite(link) {
+    if (!canProtect(link)) { location.href = link; return; }
+    link = link.replace(/^http:/, 'https:');           // the frame only accepts secure pages
+    history.pushState({ view: link }, '');             // so the Back button closes the view
+    showView();
+  }
+  function showView() {
+    var link = history.state && history.state.view, box = $('view'), old = box.querySelector('iframe');
+    if (old) box.removeChild(old);
+    box.className = link ? 'open' : '';
+    document.querySelector('main').style.display = link ? 'none' : '';
+    if (!link) return;
+    $('viewSite').textContent = new URL(link).hostname;
+    var f = document.createElement('iframe');
+    // Not in this list: allow-popups (new tabs) and allow-top-navigation (replacing the whole page).
+    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-downloads');
+    f.setAttribute('referrerpolicy', 'no-referrer');
+    f.setAttribute('allow', 'fullscreen');
+    f.allowFullscreen = true;
+    f.title = 'Website';
+    f.src = link;
+    box.appendChild(f);
+    $('viewClose').focus();
+  }
+  $('viewClose').onclick = function () { history.replaceState(null, ''); showView(); $('q').focus(); };
+  $('viewNormal').onclick = function () {
+    var link = history.state.view, normal = load('normal', []);
+    if (!Array.isArray(normal)) normal = [];
+    normal.push(new URL(link).hostname);               // remember it for next time
+    save('normal', normal);
+    location.replace(link);
+  };
+  $('block').onchange = function () {
+    save('block', this.checked);
+    if (this.checked) save('normal', []);              // switching it on again forgets the exceptions
+  };
+  window.onpopstate = showView;
+
+  function draw() {
+    var box = $('tiles'), list = favorites();
+    while (box.firstChild) box.removeChild(box.firstChild);
+    box.className = editing ? 'tiles editing' : 'tiles';
+    $('edit').textContent = editing ? 'Done' : 'Remove';
+    list.forEach(function (f, i) {
+      var tile = document.createElement('button');
+      var letter = document.createElement('span'), name = document.createElement('span');
+      tile.type = 'button';
+      tile.className = 'tile';
+      letter.className = 'letter';
+      name.className = 'name';
+      letter.textContent = editing ? '×' : String(f[0]).charAt(0).toUpperCase();   // textContent never runs code
+      name.textContent = f[0];
+      if (editing) tile.setAttribute('aria-label', 'Remove ' + f[0]);
+      tile.appendChild(letter);
+      tile.appendChild(name);
+      tile.onclick = function () {
+        if (!editing) { openSite(webLink(f[1])); return; }
+        list.splice(i, 1);
+        save('favorites', list);
+        draw();
+        var left = $('tiles').children;                // keep the controller focus nearby
+        (left[Math.min(i, left.length - 1)] || $('edit')).focus();
+      };
+      box.appendChild(tile);
+    });
+    $('note').textContent = list.length ? '' : 'No favorites yet. Choose Add.';
+    $('engineRow').style.display = appEngine() ? 'none' : '';
+    $('engine').value = engine()[0];
+    $('block').checked = load('block', true);
+  }
+
+  ENGINES.forEach(function (e) {
+    var o = document.createElement('option');
+    o.value = e[0];
+    o.textContent = e[1];
+    $('engine').appendChild(o);
+  });
+  $('engine').onchange = function () { save('engine', this.value); };
+  $('search').onsubmit = function (ev) {
+    ev.preventDefault();
+    var t = $('q').value.trim();
+    if (!t) return;
+    var link = looksLikeAddress(t) ? webLink(t) : null;
+    if (link) openSite(link); else location.href = engine()[2] + encodeURIComponent(t);
+  };
+  $('addOpen').onclick = function () {
+    var open = $('add').className !== 'add open';
+    $('add').className = open ? 'add open' : 'add';
+    if (open) $('addName').focus();
+  };
+  $('edit').onclick = function () { editing = !editing; draw(); };
+  $('add').onsubmit = function (ev) {
+    ev.preventDefault();
+    var link = webLink($('addUrl').value);
+    if (!link) { $('note').textContent = 'Type an address such as example.com.'; $('addUrl').focus(); return; }
+    var list = favorites();
+    list.push([$('addName').value.trim() || new URL(link).hostname.replace(/^www\./, ''), link]);
+    save('favorites', list);
+    $('addName').value = $('addUrl').value = '';
+    $('add').className = 'add';
+    editing = false;
+    draw();
+  };
+  window.onhashchange = draw;
+  draw();
+  showView();
+})();
+</script>
+</body>
+</html>
