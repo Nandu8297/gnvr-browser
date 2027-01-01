@@ -16,6 +16,7 @@
 #include <SDL.h>
 
 #include "prosperoweb/core/file_storage.h"
+#include "prosperoweb/core/site_guard.h"
 #include "damage_region.h"
 #include "frame_stats.h"
 #include "pointer.h"
@@ -118,6 +119,7 @@ class Ps5App {
   // Declared before controller_: the controller holds it as its add-ons
   // backend, so it must outlive the controller.
   std::unique_ptr<Ps5Addons> addons_;
+  core::SiteGuard site_guard_;  // used by controller_, so it is declared before it
   std::unique_ptr<Ps5ChromeUi> chrome_;
   // The system keyboard dialog (nullptr with PROSPEROWEB_OSK=builtin); the
   // controller holds a pointer to it, so it is declared (and outlives) first.

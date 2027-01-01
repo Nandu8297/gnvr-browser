@@ -20,6 +20,7 @@
 #include <WebKit/WKPreferencesRefPrivate.h>
 #include <WebKit/WKScriptMessageRef.h>
 #include <WebKit/WKFrameInfoRef.h>
+#include <WebKit/WKFramePolicyListener.h>
 #include <WebKit/WKString.h>
 #include <WebKit/WKType.h>
 #include <WebKit/WKURL.h>
@@ -259,6 +260,31 @@ void state_did_change_nav(const void* ci) {
   }
 }
 
+// --- navigation policy (site guard) ---------------------------------------
+
+void nav_decide_policy(WKPageRef, WKNavigationActionRef action, WKFramePolicyListenerRef listener,
+                       WKTypeRef, const void* ci) {
+  auto& cb = self_of(ci)->callbacks();
+  bool allowed = true;
+  if (cb.navigation_allowed && action) {
+    bool main_frame = false;
+    if (WKFrameInfoRef frame = WKNavigationActionCopyTargetFrameInfo(action)) {
+      main_frame = WKFrameInfoGetIsMainFrame(frame);
+      WKRelease(frame);
+    }
+    if (WKURLRequestRef req = WKNavigationActionCopyRequest(action)) {
+      const std::string url = consume_wk_url(WKURLRequestCopyURL(req));
+      WKRelease(req);
+      allowed = cb.navigation_allowed(url, main_frame);
+    }
+  }
+  if (allowed) {
+    WKFramePolicyListenerUse(listener);
+  } else {
+    WKFramePolicyListenerIgnore(listener);
+  }
+}
+
 // --- UI client (popups) ----------------------------------------------------
 
 WKPageRef ui_create_new_page(WKPageRef, WKPageConfigurationRef,
@@ -271,7 +297,8 @@ WKPageRef ui_create_new_page(WKPageRef, WKPageConfigurationRef,
       std::string url = consume_wk_url(WKURLRequestCopyURL(req));
       WKRelease(req);
       if (!url.empty()) {
-        cb.create_new_page(url);
+        cb.create_new_page(url, WKNavigationActionGetNavigationType(action) ==
+                                    kWKFrameNavigationTypeLinkClicked);
       }
     }
   }
@@ -516,6 +543,7 @@ WkWebView::WkWebView(WKContextRef context, WKWebsiteDataStoreRef data_store,
   WKPageNavigationClientV0 nav_client{};
   nav_client.base.version = 0;
   nav_client.base.clientInfo = this;
+  nav_client.decidePolicyForNavigationAction = &nav_decide_policy;
   nav_client.didStartProvisionalNavigation = &nav_did_start;
   nav_client.didFinishNavigation = &nav_did_finish;
   nav_client.didFailNavigation = &nav_did_fail;

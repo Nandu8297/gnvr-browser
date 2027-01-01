@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -13,6 +14,7 @@
 #include <nlohmann/json.hpp>
 
 #include "prosperoweb/core/addons_config.h"
+#include "prosperoweb/core/site_guard.h"
 #include "prosperoweb/core/bookmarks.h"
 #include "prosperoweb/core/drm_policy.h"
 #include "prosperoweb/core/fullscreen_controller.h"
@@ -83,6 +85,9 @@ class ShellController {
     // Engine-side application of the add-on toggles; nullptr disables the
     // Add-ons menu. Must outlive the controller.
     AddonsBackend* addons_backend = nullptr;
+    // Dangerous sites and ad pages; nullptr: nothing is blocked. Must outlive
+    // the controller.
+    const core::SiteGuard* site_guard = nullptr;
     // Persists the add-ons state after a toggle (the frontend writes
     // config.json). Called with the new state.
     std::function<void(const core::AddonsConfig&)> on_addons_changed;
@@ -263,7 +268,8 @@ class ShellController {
   void on_fullscreen_entered(std::uint64_t id);
   void on_fullscreen_exited(std::uint64_t id);
   void on_script_message(std::uint64_t id, const std::string& json);
-  void on_new_window(std::uint64_t id, const std::string& url);
+  void on_new_window(std::uint64_t id, const std::string& url, bool link_clicked);
+  bool on_navigation(std::uint64_t id, const std::string& url, bool main_frame);
   void on_text_input_focused(std::uint64_t id, bool focused);
   void on_cursor_changed(std::uint64_t id, PageCursor cursor);
 
@@ -371,6 +377,8 @@ class ShellController {
   bool menu_open_ = false;
   MenuSection menu_section_ = MenuSection::Main;
   std::vector<MenuItem> menu_items_;
+  std::string blocked_popup_;  // last new tab or ad page that was blocked
+  std::set<std::string> allowed_hosts_;  // ad pages the user opened anyway
   std::size_t menu_selected_ = 0;
   std::optional<Notice> notice_;
   std::optional<PendingNavigation> pending_nav_;

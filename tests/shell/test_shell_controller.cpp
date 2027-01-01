@@ -30,10 +30,14 @@ struct Fixture {
   FakeChromeUi chrome;
   std::unique_ptr<ShellController> shell;
   std::string diagnostics_url;
+  bool block_popups = true;
+  const core::SiteGuard* site_guard = nullptr;
 
   void make(bool start = true) {
     ShellController::Config config;
     config.diagnostics_url = diagnostics_url;
+    config.addons.adblock.block_popups = block_popups;
+    config.site_guard = site_guard;
     config.width = 1920;
     config.height = 1080;
     config.home_url = kHome;
@@ -198,14 +202,90 @@ TEST_SUITE("shell.navigation") {
     CHECK(f.view(0).count("go_back") == 1);
   }
 
-  TEST_CASE("new window requests open a new tab") {
+  TEST_CASE("a clicked link may open a new tab") {
     Fixture f;
     f.make();
-    f.view(0).client().new_window_requested("https://popup.example/");
+    f.view(0).client().new_window_requested("https://popup.example/", true);
     CHECK(f.shell->tabs().size() == 2);
     REQUIRE(f.factory.created.size() == 2);
     CHECK(f.view(1).called("load https://popup.example/"));
     CHECK(f.view(1).visible);
+  }
+
+  TEST_CASE("a new tab nobody asked for is blocked") {
+    Fixture f;
+    f.make();
+    f.view(0).client().new_window_requested("https://ads.example.net/", false);
+    f.view(0).client().new_window_requested("about:blank", false);
+    CHECK(f.shell->tabs().size() == 1);
+    CHECK(f.view(0).visible);
+  }
+
+  TEST_CASE("the menu can open the last blocked tab") {
+    Fixture f;
+    f.make();
+    f.view(0).client().new_window_requested("https://ads.example.net/", false);
+    f.press(Button::Options);
+    f.frame();
+    REQUIRE(f.chrome.last["menu"]["items"][0]["label"] == "Open blocked page");
+    CHECK(f.chrome.last["menu"]["items"][0]["url"] == "https://ads.example.net/");
+    f.press(Button::Cross);
+    REQUIRE(f.shell->tabs().size() == 2);
+    CHECK(f.view(1).called("load https://ads.example.net/"));
+    f.press(Button::Options);
+    f.frame();
+    CHECK(f.chrome.last["menu"]["items"][0]["label"] == "Bookmarks");
+  }
+
+  TEST_CASE("dangerous sites and ad pages are blocked") {
+    // One dangerous host (virus.example) and one ad host (pop.example).
+    std::string file = "GSG1";
+    auto put = [&file](std::uint64_t v, int width) {
+      for (int i = 0; i < width; ++i) file.push_back(static_cast<char>((v >> (8 * i)) & 0xff));
+    };
+    put(1, 4);
+    put(1, 4);
+    put(core::SiteGuard::hash("virus.example"), 8);
+    put(core::SiteGuard::hash("pop.example"), 8);
+    core::SiteGuard guard;
+    REQUIRE(guard.load(file));
+    Fixture f;
+    f.site_guard = &guard;
+    f.make();
+    auto& client = f.view(0).client();
+
+    CHECK(client.navigation_allowed("https://good.example/", true));
+    CHECK(client.navigation_allowed("about:blank", true));
+    CHECK(f.shell->focus() == Focus::Page);
+
+    CHECK_FALSE(client.navigation_allowed("https://x.virus.example/a", false));  // a frame: silent
+    CHECK(f.shell->focus() == Focus::Page);
+    CHECK_FALSE(client.navigation_allowed("https://x.virus.example/a", true));
+    f.frame();
+    CHECK(f.chrome.last["notice"]["title"] == "Dangerous site blocked");
+    f.press(Button::Circle);
+    f.press(Button::Options);
+    f.frame();
+    CHECK(f.chrome.last["menu"]["items"][0]["label"] == "Bookmarks");  // no way around
+    f.press(Button::Circle);
+
+    CHECK_FALSE(client.navigation_allowed("https://pop.example/ad", true));
+    f.frame();
+    CHECK(f.chrome.last["notice"]["title"] == "Ad page blocked");
+    f.press(Button::Circle);
+    f.press(Button::Options);
+    f.press(Button::Cross);
+    REQUIRE(f.shell->tabs().size() == 2);
+    CHECK(f.view(1).called("load https://pop.example/ad"));
+    CHECK(f.view(1).client().navigation_allowed("https://pop.example/ad", true));
+  }
+
+  TEST_CASE("the new tab blocker can be switched off") {
+    Fixture f;
+    f.block_popups = false;
+    f.make();
+    f.view(0).client().new_window_requested("https://ads.example.net/", false);
+    CHECK(f.shell->tabs().size() == 2);
   }
 }
 

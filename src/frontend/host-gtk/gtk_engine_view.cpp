@@ -234,7 +234,9 @@ GtkWidget* GtkEngineView::on_create(WebKitWebView* /*view*/, WebKitNavigationAct
                                     gpointer self) {
   WebKitURIRequest* request = webkit_navigation_action_get_request(action);
   const char* uri = request ? webkit_uri_request_get_uri(request) : nullptr;
-  static_cast<GtkEngineView*>(self)->client_.new_window_requested(uri ? uri : "");
+  static_cast<GtkEngineView*>(self)->client_.new_window_requested(
+      uri ? uri : "",
+      webkit_navigation_action_get_navigation_type(action) == WEBKIT_NAVIGATION_TYPE_LINK_CLICKED);
   return nullptr;  // the shell opens the URL in a tab of its own
 }
 

@@ -142,7 +142,7 @@ cat > "${TILE}/homebrew.js" <<EOF
 // websrv launcher entry for ProsperoWeb (installed in ${INSTALL_DIR}).
 async function main() {
     return {
-        mainText: "ProsperoWeb",
+        mainText: "Gnvr",
         secondaryText: "WebKit web browser",
         onclick: async () => {
             return {

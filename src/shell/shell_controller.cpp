@@ -6,6 +6,7 @@
 #include <ctime>
 #include <utility>
 
+#include "prosperoweb/core/popup_policy.h"
 #include "prosperoweb/core/url_normalizer.h"
 
 namespace prosperoweb::shell {
@@ -118,7 +119,12 @@ class ShellController::TabClient final : public EngineViewClient {
   void script_message(const std::string& json_text) override {
     owner_.on_script_message(id_, json_text);
   }
-  void new_window_requested(const std::string& url) override { owner_.on_new_window(id_, url); }
+  void new_window_requested(const std::string& url, bool link_clicked) override {
+    owner_.on_new_window(id_, url, link_clicked);
+  }
+  bool navigation_allowed(const std::string& url, bool main_frame) override {
+    return owner_.on_navigation(id_, url, main_frame);
+  }
   void text_input_focused(bool focused) override { owner_.on_text_input_focused(id_, focused); }
   void cursor_changed(PageCursor cursor) override { owner_.on_cursor_changed(id_, cursor); }
 
@@ -480,7 +486,52 @@ void ShellController::on_script_message(std::uint64_t id, const std::string& tex
   }
 }
 
-void ShellController::on_new_window(std::uint64_t /*id*/, const std::string& url) {
+bool ShellController::on_navigation(std::uint64_t id, const std::string& url, bool main_frame) {
+  if (config_.site_guard == nullptr || !core::is_web_url(url)) {
+    return true;
+  }
+  const std::string host = core::UrlNormalizer::display_host(url);
+  const core::SiteVerdict verdict = config_.site_guard->check(host);
+  const bool tell = main_frame && tabs_.active_id() == id;
+  if (verdict == core::SiteVerdict::Dangerous && addons_.adblock.block_dangerous) {
+    if (tell) {
+      show_notice({"error", "Dangerous site blocked",
+                   host + "\nThis site is on a list of virus, phishing or scam sites. "
+                          "Gnvr did not open it."});
+    }
+    return false;
+  }
+  if (verdict == core::SiteVerdict::AdPage && addons_.adblock.enabled &&
+      allowed_hosts_.count(host) == 0) {
+    if (tell) {
+      blocked_popup_ = url;
+      show_notice({"error", "Ad page blocked",
+                   host + "\nThe website tried to send you to an ad page. If you need it, "
+                          "choose \"Open blocked page\" in the menu."});
+    }
+    return false;
+  }
+  return true;
+}
+
+void ShellController::on_new_window(std::uint64_t id, const std::string& url, bool link_clicked) {
+  if (addons_.adblock.block_popups) {
+    const auto* opener = tabs_.find(id);
+    const bool wanted = opener != nullptr && tabs_.active_id() == id &&
+                        core::new_tab_is_wanted(opener->url, url, link_clicked) &&
+                        (config_.site_guard == nullptr ||
+                         config_.site_guard->check(core::UrlNormalizer::display_host(url)) ==
+                             core::SiteVerdict::Ok);
+    if (!wanted) {
+      // No message on screen: ad pages try this on every click. The menu
+      // offers the last blocked tab in case it was wanted.
+      blocked_popup_ = url;
+      if (menu_open_ && menu_section_ == MenuSection::Main) {
+        rebuild_menu_keeping(menu_selected_);
+      }
+      return;
+    }
+  }
   open_tab(url.empty() ? std::string("about:blank") : url, true);
 }
 
@@ -1105,6 +1156,15 @@ void ShellController::show_menu_section(MenuSection section) {
     case MenuSection::Main: {
       const auto* tab = tabs_.active();
       const bool bookmarked = tab && bookmarks_.contains(tab->url);
+      if (core::is_web_url(blocked_popup_)) {
+        menu_items_.push_back({"Open blocked page", blocked_popup_, [this] {
+                                 const std::string url = std::move(blocked_popup_);
+                                 blocked_popup_.clear();
+                                 allowed_hosts_.insert(core::UrlNormalizer::display_host(url));
+                                 close_menu();
+                                 open_tab(url, true);
+                               }});
+      }
       menu_items_.push_back({"Bookmarks", "", [this] { show_menu_section(MenuSection::Bookmarks); }});
       menu_items_.push_back({"History", "", [this] { show_menu_section(MenuSection::History); }});
       menu_items_.push_back({bookmarked ? "Remove bookmark" : "Add bookmark", "", [this] {
@@ -1216,6 +1276,19 @@ void ShellController::build_adblock_menu() {
       {std::string("Ad blocker (EasyList/EasyPrivacy): ") + onoff(ab.enabled), "", [this] {
          addons_.adblock.enabled = !addons_.adblock.enabled;
          apply_addons();
+         persist_addons();
+         rebuild_menu_keeping(menu_selected_);
+       }});
+  menu_items_.push_back(
+      {std::string("Block dangerous sites (viruses, phishing): ") + onoff(ab.block_dangerous), "",
+       [this] {
+         addons_.adblock.block_dangerous = !addons_.adblock.block_dangerous;
+         persist_addons();
+         rebuild_menu_keeping(menu_selected_);
+       }});
+  menu_items_.push_back(
+      {std::string("Block unwanted new tabs: ") + onoff(ab.block_popups), "", [this] {
+         addons_.adblock.block_popups = !addons_.adblock.block_popups;
          persist_addons();
          rebuild_menu_keeping(menu_selected_);
        }});

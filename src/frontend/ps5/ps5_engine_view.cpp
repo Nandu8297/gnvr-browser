@@ -129,8 +129,16 @@ Ps5EngineView::Ps5EngineView(shell::EngineViewClient& client, WKContextRef conte
     cursor_ = cursor;
     client_.cursor_changed(cursor);
   };
-  cb.create_new_page = [this](const std::string& url) {
-    client_.new_window_requested(url);
+  cb.navigation_allowed = [this](const std::string& url, bool main_frame) {
+    const bool allowed = client_.navigation_allowed(url, main_frame);
+    if (!allowed) {
+      log_printf("view: site guard stopped a %s", main_frame ? "page" : "frame");
+    }
+    return allowed;
+  };
+  cb.create_new_page = [this](const std::string& url, bool link_clicked) {
+    log_printf("view: new window requested (%s)", link_clicked ? "link" : "script");
+    client_.new_window_requested(url, link_clicked);
   };
   cb.script_message = [this](const std::string& json) {
     // Focus reports from core::kFocusReporterScript drive the OSK auto-open;

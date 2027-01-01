@@ -16,6 +16,8 @@ namespace prosperoweb::core {
 
 struct AdblockConfig {
   bool enabled = true;           // ad blocker is on by default
+  bool block_dangerous = true;   // stop virus, phishing and scam sites
+  bool block_popups = true;      // stop new tabs the user did not ask for
   bool cookie_banners = false;   // EasyList-Cookie sub-filter, off by default
   bool auto_update = true;       // refresh filter lists over the network
   std::int64_t last_updated = 0; // epoch seconds of the last successful update

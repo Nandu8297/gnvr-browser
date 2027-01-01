@@ -29,6 +29,12 @@ AddonsConfig AddonsConfig::from_json(const nlohmann::json& addons) {
     if (auto v = ab.find("enabled"); v != ab.end() && v->is_boolean()) {
       cfg.adblock.enabled = v->get<bool>();
     }
+    if (auto v = ab.find("block_dangerous"); v != ab.end() && v->is_boolean()) {
+      cfg.adblock.block_dangerous = v->get<bool>();
+    }
+    if (auto v = ab.find("block_popups"); v != ab.end() && v->is_boolean()) {
+      cfg.adblock.block_popups = v->get<bool>();
+    }
     if (auto v = ab.find("cookie_banners"); v != ab.end() && v->is_boolean()) {
       cfg.adblock.cookie_banners = v->get<bool>();
     }
@@ -75,6 +81,8 @@ nlohmann::json AddonsConfig::to_json() const {
   nlohmann::json out;
   out["adblock"] = {
       {"enabled", adblock.enabled},
+      {"block_dangerous", adblock.block_dangerous},
+      {"block_popups", adblock.block_popups},
       {"cookie_banners", adblock.cookie_banners},
       {"auto_update", adblock.auto_update},
       {"last_updated", adblock.last_updated},

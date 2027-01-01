@@ -11,6 +11,8 @@ add_executable(prosperoweb_core_tests
   test_legacy_profile.cpp
   test_on_screen_keyboard.cpp
   test_pointer_model.cpp
+  test_popup_policy.cpp
+  test_site_guard.cpp
   test_touchpad_model.cpp
   test_repeat_timer.cpp
   test_session.cpp

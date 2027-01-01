@@ -127,6 +127,18 @@ if [[ ${#COOKIE_INPUTS[@]} -gt 0 ]]; then
       "${ADDONS}/adblock-cookie.json" "${COOKIE_INPUTS[@]}")"
 fi
 
+# --- Dangerous sites and pop-up ad pages (src/core/site_guard.cpp). ---------
+# HaGeZi's lists change several times a day, so they are not pinned. The text
+# is only parsed. They are as new as this build; the console does not refresh
+# them.
+GUARD_BASE="https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock"
+for list in tif.mini fake popupads; do
+  log "downloading ${list} (site guard)"
+  curl -fsSL --retry 3 -o "${DL}/guard-${list}.txt" "${GUARD_BASE}/${list}.txt"
+done
+python3 -I "${ROOT}/scripts/ps5/addons/build-site-guard.py" "${ADDONS}/site-guard.bin" \
+    --dangerous "${DL}/guard-tif.mini.txt" "${DL}/guard-fake.txt" --ads "${DL}/guard-popupads.txt"
+
 # --- User scripts. ----------------------------------------------------------
 cp -- "${ROOT}/src/addons/adblock.js" "${ADDONS}/adblock.js"
 cp -- "${ROOT}/src/addons/sponsorblock.js" "${ADDONS}/sponsorblock.js"
@@ -174,6 +186,9 @@ and weaker than uBlock Origin.
                       mobile, filters-2020..2026, privacy, badware, unbreak,
                       quick-fixes)
                       https://github.com/uBlockOrigin/uAssets   (GPLv3)
+  HaGeZi's DNS blocklists (Threat Intelligence Feeds mini, Fake, Pop-Up Ads),
+                      used for "Block dangerous sites" and ad pages
+                      https://github.com/hagezi/dns-blocklists   (GPLv3)
   Peter Lowe's Ad and tracking server list
                       https://pgl.yoyo.org/adservers/   (CC BY-NC-SA 4.0)
 

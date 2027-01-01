@@ -29,8 +29,12 @@ class EngineViewClient {
   // A message posted by the injected page scripts to the "prosperoweb"
   // handler, serialized as JSON (e.g. {"type":"eme","keySystem":..,"origin":..}).
   virtual void script_message(const std::string& json) = 0;
-  // window.open() / target=_blank; the shell opens the URL in a new tab.
-  virtual void new_window_requested(const std::string& url) = 0;
+  // window.open() / target=_blank; the shell opens the URL in a new tab or
+  // blocks it. link_clicked: a clicked link asked for it, not a script.
+  virtual void new_window_requested(const std::string& url, bool link_clicked) = 0;
+  // Asked before a frame goes to an address (also for redirects). main_frame:
+  // the whole page would change. Returning false cancels it.
+  virtual bool navigation_allowed(const std::string& /*url*/, bool /*main_frame*/) { return true; }
   // An editable element gained (true) or lost (false) focus.
   virtual void text_input_focused(bool focused) = 0;
   // The page changed the cursor under the pointer (engines that report it).

@@ -20,7 +20,7 @@ inline constexpr const char* kDefaultUserAgent =
     "(KHTML, like Gecko) Version/17.5 Safari/605.1.15";
 
 struct Ps5Config {
-  std::string home_url = "https://duckduckgo.com/";
+  std::string home_url = "https://nandu8297.github.io/gnvr-browser/#e=duckduckgo";
   std::string user_agent = kDefaultUserAgent;
   std::string language = "en";  // "en" or "ru"
   // Directory where chrome.html and its assets are installed, as the

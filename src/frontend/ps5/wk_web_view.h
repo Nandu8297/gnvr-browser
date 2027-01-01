@@ -47,7 +47,9 @@ class WkWebView {
     std::function<void(const std::string& url)> url_changed;
     std::function<void(const std::string& title)> title_changed;
     std::function<void(bool can_back, bool can_forward)> nav_state_changed;
-    std::function<void(const std::string& url)> create_new_page;
+    std::function<void(const std::string& url, bool link_clicked)> create_new_page;
+    // Before every navigation and redirect; false cancels it.
+    std::function<bool(const std::string& url, bool main_frame)> navigation_allowed;
     // Body of a window.webkit.messageHandlers.<name>.postMessage(), as JSON
     // (a string body is passed as is). Delivered natively when WebKit has
     // user message handlers, otherwise through the bridge (poll_all()).

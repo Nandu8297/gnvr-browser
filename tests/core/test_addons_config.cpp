@@ -17,6 +17,8 @@ TEST_SUITE("addons_config") {
     CHECK(cfg.adblock.cookie_banners == false);
     CHECK(cfg.adblock.auto_update == true);
     CHECK(cfg.adblock.last_updated == 0);
+    CHECK(cfg.adblock.block_popups == true);
+    CHECK(cfg.adblock.block_dangerous == true);
     CHECK(cfg.sponsorblock.enabled == false);
     REQUIRE(cfg.sponsorblock.categories.size() == 1);
     CHECK(cfg.sponsorblock.categories[0] == "sponsor");
@@ -33,6 +35,8 @@ TEST_SUITE("addons_config") {
   TEST_CASE("full round trip") {
     AddonsConfig cfg;
     cfg.adblock.enabled = false;
+    cfg.adblock.block_popups = false;
+    cfg.adblock.block_dangerous = false;
     cfg.adblock.cookie_banners = true;
     cfg.adblock.auto_update = false;
     cfg.adblock.last_updated = 1700000000;
@@ -40,6 +44,8 @@ TEST_SUITE("addons_config") {
     cfg.sponsorblock.categories = {"sponsor", "intro", "music_offtopic"};
     auto back = AddonsConfig::from_json(cfg.to_json());
     CHECK(back.adblock.enabled == false);
+    CHECK(back.adblock.block_popups == false);
+    CHECK(back.adblock.block_dangerous == false);
     CHECK(back.adblock.cookie_banners == true);
     CHECK(back.adblock.auto_update == false);
     CHECK(back.adblock.last_updated == 1700000000);

@@ -7,6 +7,8 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <thread>
 
@@ -183,7 +185,7 @@ int Ps5App::run() {
   PRWB_BOOT_CRUMB("run: entered");
   log_open(std::string(kBaseDir) + "/log.txt");  // no-op: main() opened it
   PRWB_BOOT_CRUMB("run: log opened");
-  log_line("ProsperoWeb UI starting");
+  log_line("Gnvr (based on ProsperoWeb) starting");
   main_thread_ = std::this_thread::get_id();
 
   log_line("SDL_Init: calling");
@@ -243,7 +245,7 @@ int Ps5App::run() {
   height_ = config_.height;
 
   log_printf("SDL_CreateWindow: calling %dx%d", width_, height_);
-  window_ = SDL_CreateWindow("ProsperoWeb", SDL_WINDOWPOS_UNDEFINED,
+  window_ = SDL_CreateWindow("Gnvr", SDL_WINDOWPOS_UNDEFINED,
                              SDL_WINDOWPOS_UNDEFINED, width_, height_, 0);
   if (!window_) {
     log_printf("SDL_CreateWindow failed: %s", SDL_GetError());
@@ -339,6 +341,11 @@ int Ps5App::run() {
     }
     const std::string addons_cache = std::string(kBaseDir) + "/addons/cache";
     log_printf("addons: baseline %s, cache %s", addons_dir.c_str(), addons_cache.c_str());
+    std::ifstream guard_file(ui_view(addons_dir + "/site-guard.bin"), std::ios::binary);
+    const std::string guard_bytes((std::istreambuf_iterator<char>(guard_file)),
+                                  std::istreambuf_iterator<char>());
+    const bool guard_ok = site_guard_.load(guard_bytes);
+    log_printf("site guard: %s, %zu hosts", guard_ok ? "ready" : "NOT LOADED", site_guard_.size());
     addons_ = std::make_unique<Ps5Addons>(addons_dir, addons_cache, config_.addons);
     // All content views share one user content controller; the add-ons attach
     // to it once (a content rule list's SharedMemory handle can be handed over
@@ -358,6 +365,7 @@ int Ps5App::run() {
   cfg.diagnostics_url = "file://" + chrome_dir + "/diag.html";
   cfg.addons = config_.addons;
   cfg.addons_backend = addons_.get();
+  cfg.site_guard = site_guard_.size() > 0 ? &site_guard_ : nullptr;
   cfg.on_addons_changed = [this](const core::AddonsConfig& a) {
     if (!Ps5Config::save_addons(*storage_, a)) {
       log_line("addons: failed to persist config.json");
@@ -407,7 +415,7 @@ int Ps5App::run() {
   log_line("WKRunLoopRunMain: entering");
   WKRunLoopRunMain();
 
-  log_line("ProsperoWeb UI stopped");
+  log_line("Gnvr UI stopped");
   log_close();
   return 0;
 }
@@ -425,7 +433,7 @@ void Ps5App::draw_splash() {
   std::string error;
   const int title_px = std::max(24, surface->h * 96 / 1080);
   const int subtitle_px = std::max(12, surface->h * 30 / 1080);
-  const bool text = render_splash_text(font, "ProsperoWeb", title_px, splash_title_, error) &&
+  const bool text = render_splash_text(font, "Gnvr", title_px, splash_title_, error) &&
                     render_splash_text(font, "Loading…", subtitle_px, splash_subtitle_, error);
   if (!text) {
     splash_title_ = {};
@@ -549,14 +557,14 @@ void Ps5App::render_loader_missing(SDL_Surface* surface) {
   std::string error;
   display::GrayImage l1, l2, l3, l4;
   if (state == 2) {
-    render_splash_text(font, "ProsperoWeb started its loader but could not connect.", head_px, l1,
+    render_splash_text(font, "Gnvr started its loader but could not connect.", head_px, l1,
                        error);
     render_splash_text(font, "Waiting for the spawn broker on 127.0.0.1:17771 to answer.",
                        body_px, l2, error);
     render_splash_text(font, "Still trying — it should start on its own in a moment.", body_px, l3,
                        error);
   } else {
-    render_splash_text(font, "ProsperoWeb could not reach an ELF loader.", head_px, l1, error);
+    render_splash_text(font, "Gnvr could not reach an ELF loader.", head_px, l1, error);
     render_splash_text(font, "It needs a loader on 127.0.0.1:9021 to start its web engine.",
                        body_px, l2, error);
     render_splash_text(font, "Start etaHEN or elfldr — it will continue on its own, no relaunch.",

@@ -1,3 +1,33 @@
+# Gnvr for PS5
+
+A web browser for jailbroken PS5 consoles, with tabs, an ad blocker and a new-tab blocker.
+
+**Gnvr is a modified version of [ProsperoWeb](https://github.com/kvaps/ProsperoWeb)** by kvaps and contributors. Almost
+all of the work is theirs. Firmware 14.x support comes from [gogetsu4024's fork](https://github.com/gogetsu4024/ProsperoWeb)
+and hedibekir. Gnvr has the same licence, GPL-3.0-or-later (see `LICENSE`).
+
+## Changes in Gnvr (January 2027)
+
+- **New-tab blocker**, on by default. A page may open a new tab only on its own site or for a clicked link.
+  The menu shows "Open blocked page" for the last one, and Ad blocker > "Block unwanted new tabs" turns it off.
+- **Dangerous site blocker**, on by default. Gnvr does not open about 130,000 known virus, phishing and scam hosts, and
+  stops websites that send you to about 65,000 pop-up ad hosts. The lists are [HaGeZi's](https://github.com/hagezi/dns-blocklists)
+  and are as new as the build. This is not an anti-virus: it cannot scan files or clean an infected console.
+- Gnvr name, icon and start page. The title ID is `GNVR00002`, so it installs next to ProsperoWeb.
+
+It keeps its data in `/data/prosperoweb/`, the same folder as ProsperoWeb. Do not run both at the same time.
+
+## Install
+
+1. Start the jailbreak with ShadowMountPlus and an ELF loader on port 9021.
+2. Get `GNVR00002.zip` from the newest green "CI" run under Actions.
+3. Unpack it on the console so that `/data/homebrew/GNVR00002/eboot.bin` exists.
+4. Wait about 15 seconds, then open Gnvr from the home screen.
+
+This version has not been tested on a console yet. The original ProsperoWeb text follows.
+
+---
+
 # ProsperoWeb
 
 > **This is a fork, not the original project.**
